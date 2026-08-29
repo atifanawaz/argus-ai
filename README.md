@@ -1,128 +1,228 @@
 # Argus — Autonomous Multi-Agent Incident Response System
 
-Argus is an autonomous multi-agent AI system that investigates production
-incidents end-to-end — from raw telemetry to a cited, confidence-scored
-root cause report — without human intervention. Five coordinated LLM
-agents (log, metrics, and trace analysis, an adversarial skeptic that
-actively tries to falsify the working hypothesis, and a synthesizer) run
-through a guardrail-enforced orchestration pipeline built around a strict
-finite-state machine.
+Argus is an autonomous multi-agent AI system for production incident investigation and root-cause analysis. It takes an incident from raw telemetry through evidence gathering, adversarial verification, and final synthesis to produce a cited, confidence-scored root-cause report.
 
-Built as five cumulative modules: agent orchestration core, a FastAPI +
-PostgreSQL backend with live WebSocket streaming, a fault-injectable
-sandbox environment for reproducible testing, a React/TypeScript
-operations console, and a genuine evaluation harness with a golden
-dataset and measurable accuracy.
+Unlike a single-agent chatbot, Argus uses specialized agents, explicit orchestration, guardrails, persistent investigation state, fault injection, and a measurable evaluation harness.
 
-## Why this exists
+## Why Argus?
 
-Most agentic AI demos are a single LLM call wrapped in a chat UI. Argus is
-a demonstration of what production AI engineering actually requires:
-guardrails against runaway agent loops, adversarial self-verification
-before trusting a conclusion, a persisted and auditable investigation
-trail, and an eval harness that produces a real accuracy number instead
-of a demo that just happened to work once.
+Most agentic AI demos are a single LLM call wrapped in a chat interface. Argus focuses on the engineering required to make an agentic system reliable and auditable:
+
+* **Multi-agent specialization** for logs, metrics, and traces
+* **Finite-state orchestration** that controls investigation flow
+* **Adversarial verification** through a dedicated skeptic agent
+* **Guardrails** against runaway loops and excessive tool usage
+* **Persistent investigation state** for an auditable trail
+* **Fault-injectable sandbox** for reproducible incident scenarios
+* **Evaluation harness** with ground-truthed incidents and measurable results
+* **Live WebSocket streaming** for investigation progress
 
 ## Architecture
 
-┌─────────────┐ ┌──────────────┐ ┌─────────────────────────┐
-│ Frontend │────▶│ Backend │────▶│ Groq (LLM provider) │
-│ React + WS │◀────│ FastAPI + │ │ openai/gpt-oss-20b │
-└─────────────┘ WS │ PostgreSQL │ └─────────────────────────┘
-└──────┬───────┘
-│
-┌──────▼───────┐
-│ Sandbox App │ ← fault injection,
-│ (telemetry) │ synthetic incidents
-└───────────────┘
+```mermaid
+flowchart TB
+    UI["React Operations Console<br/>TypeScript + Tailwind + WebSocket"]
 
+    API["FastAPI Backend<br/>REST API + WebSocket"]
 
-**Investigation pipeline**: `Orchestrator (plan)` → `Log / Metrics / Trace
-agents (gather evidence)` → `Skeptic agent (adversarial verification)` →
-`Synthesizer (final report)`, enforced by a state machine that cannot skip
-the verification stage, with step budgets, per-agent tool-call limits, and
-loop detection at every stage.
+    ORCH["Orchestrator<br/>Finite-State Investigation Workflow"]
 
-## Tech stack
+    LOG["Log Agent<br/>Log Analysis"]
+    METRICS["Metrics Agent<br/>Metrics Analysis"]
+    TRACE["Trace Agent<br/>Trace Analysis"]
 
-**Backend**: FastAPI, PostgreSQL, SQLAlchemy, Alembic, Redis, WebSockets, Groq (OpenAI-compatible API)
-**Frontend**: React, TypeScript, Tailwind CSS, Vite, Vitest
-**Infra**: Docker Compose, pytest, Vitest
+    SKEPTIC["Skeptic Agent<br/>Adversarial Verification"]
 
-## Project structure
+    SYNTH["Synthesizer<br/>Root Cause Report"]
 
+    LLM["Groq LLM<br/>openai/gpt-oss-20b"]
+
+    DB[("PostgreSQL<br/>Investigation State")]
+    REDIS[("Redis<br/>Runtime Support")]
+
+    SANDBOX["Sandbox Application<br/>Fault Injection + Synthetic Telemetry"]
+
+    UI <-->|REST + WebSocket| API
+
+    API --> ORCH
+    API <--> DB
+    API <--> REDIS
+
+    SANDBOX -->|Logs / Metrics / Traces| API
+
+    ORCH --> LOG
+    ORCH --> METRICS
+    ORCH --> TRACE
+
+    LOG --> SKEPTIC
+    METRICS --> SKEPTIC
+    TRACE --> SKEPTIC
+
+    SKEPTIC --> SYNTH
+
+    LOG --> LLM
+    METRICS --> LLM
+    TRACE --> LLM
+    SKEPTIC --> LLM
+    SYNTH --> LLM
+
+    SYNTH -->|Cited + Confidence-Scored Report| API
+```
+
+**Investigation pipeline:** `Plan` → `Gather Evidence` → `Adversarial Verification` → `Synthesis` → `Grounded Root-Cause Report`.
+
+The investigation is controlled by a finite-state machine with step budgets, per-agent tool-call limits, and loop detection. The skeptic verification stage must complete before the final report is produced.
+
+## Tech Stack
+
+**Backend:** FastAPI, PostgreSQL, SQLAlchemy, Alembic, Redis, WebSockets, Groq
+
+**Frontend:** React, TypeScript, Tailwind CSS, Vite, Vitest
+
+**Infrastructure:** Docker Compose, pytest, Vitest
+
+## Project Structure
+
+```text
 argus/
-├── backend/ FastAPI app: agents, orchestration, API, eval harness
-├── sandbox-app/ Fault-injectable microservice for reproducible testing
-├── frontend/ React operations console
-├── infra/ Reference observability configs
+├── backend/
+│   ├── app/
+│   │   ├── agents/          # Log, metrics, trace, skeptic, and synthesis agents
+│   │   ├── eval/            # Evaluation harness and golden dataset
+│   │   └── core/            # Core services and LLM client
+│   └── tests/               # Unit, integration, and evaluation tests
+│
+├── sandbox-app/             # Fault-injectable telemetry application
+├── frontend/                # React/TypeScript operations console
+├── infra/                   # Infrastructure and observability configuration
 ├── docker-compose.yml
+├── docker-compose.prod.yml
 └── Makefile
+```
 
+## Running Locally
 
-## Running locally
+### Requirements
 
-Requires Docker Desktop and a free Groq API key (no card required —
-[console.groq.com/keys](https://console.groq.com/keys)).
+* Docker Desktop
+* A Groq API key
+
+Create your local environment file:
 
 ```bash
-git clone https://github.com/atifanawaz/argus.git
-cd argus
+git clone https://github.com/atifanawaz/argus-ai.git
+cd argus-ai
 cp .env.example .env
-# edit .env and set GROQ_API_KEY
+```
 
+Edit `.env` and set:
+
+```text
+GROQ_API_KEY=your_groq_api_key_here
+```
+
+Then start the system:
+
+```bash
 docker compose up --build -d
 ```
 
-Then open:
-- **Dashboard**: http://localhost:5173
-- **API docs**: http://localhost:8000/docs
-- **Sandbox fault control**: http://localhost:8090/scenarios
+### Services
 
-### Trigger a real investigation
+Once the containers are running:
+
+* **Operations Dashboard:** http://localhost:5173
+* **API Documentation:** http://localhost:8000/docs
+* **Sandbox Fault Control:** http://localhost:8090/scenarios
+
+## Trigger a Real Investigation
+
+Argus includes a fault-injectable sandbox for reproducible incident testing.
+
+Inject a database connection-pool exhaustion scenario:
 
 ```bash
-# Inject a fault into the sandbox app
 curl -X POST http://localhost:8090/faults/db_connection_pool_exhaustion/inject \
-  -H "Content-Type: application/json" -d '{"duration_seconds": 180}'
+  -H "Content-Type: application/json" \
+  -d '{"duration_seconds":180}'
 ```
 
-Then report a matching incident at http://localhost:5173 and watch Argus
-investigate live.
+Then submit a matching incident through the operations dashboard and observe the investigation progress through the live WebSocket stream.
 
 ## Testing
 
+Run the backend and sandbox test suite:
+
 ```bash
-make test           # full backend + sandbox-app test suite
-cd frontend && npm test   # frontend test suite
+make test
 ```
 
-**89 automated tests** across unit, integration, and evaluation suites.
+Run the frontend tests:
+
+```bash
+cd frontend
+npm test
+```
+
+The repository contains automated unit, integration, frontend, and evaluation tests.
 
 ## Evaluation
 
+Argus includes a dedicated evaluation harness rather than relying only on manually demonstrated examples.
+
+Run deterministic evaluation:
+
 ```bash
-make eval            # deterministic keyword-graded accuracy
-make eval-judged      # adds LLM-as-judge semantic grading
+make eval
 ```
 
-Runs the real orchestrator against a golden dataset of ground-truthed
-incidents with fixed evidence fixtures, producing accuracy, cost, and
-duration metrics — not a demo, an actual measured result.
+Run evaluation with LLM-as-judge semantic grading:
 
-## Design notes
+```bash
+make eval-judged
+```
 
-- **Why a skeptic agent**: early testing showed specialist agents
-  converging on plausible-but-wrong conclusions because they share the
-  orchestrator's initial hypothesis. The skeptic independently re-verifies
-  evidence with the same tools before any report is trusted.
-- **Why guardrails are non-optional**: step budgets, per-agent tool-call
-  limits, and signature-based loop detection prevent the most common
-  agentic AI failure mode — a runaway reasoning loop that never converges.
-- **Provider-agnostic LLM client**: the agent layer speaks a fixed
-  internal message format; the LLM client translates to whatever provider
-  is configured. Currently running on Groq's free tier; swapping providers
-  requires no changes to agent logic.
+The evaluation harness runs investigations against a golden dataset of ground-truthed incidents and measures investigation performance using fixed evidence fixtures.
+
+## Design Decisions
+
+### Skeptic Agent
+
+Specialist agents can converge on plausible but incorrect conclusions when they share an initial hypothesis.
+
+Argus therefore introduces an independent skeptic stage that re-examines the available evidence and actively attempts to falsify the working hypothesis before the final report is trusted.
+
+### Guardrails
+
+Agentic systems can fail through runaway loops, excessive tool usage, or repeated reasoning patterns.
+
+Argus applies:
+
+* Step budgets
+* Per-agent tool-call limits
+* Loop detection
+* Explicit investigation states
+* Controlled transitions between investigation stages
+
+### Provider-Agnostic LLM Layer
+
+The agent layer communicates through an internal message interface while the LLM client handles provider-specific communication.
+
+This keeps agent logic decoupled from the underlying model provider and makes future provider changes easier.
+
+## Engineering Focus
+
+Argus is designed around several production-oriented principles:
+
+**Reliability** — constrained agent execution instead of unrestricted autonomous loops.
+
+**Observability** — logs, metrics, traces, investigation events, and persistent state.
+
+**Reproducibility** — deterministic fault injection and fixed evaluation evidence.
+
+**Auditability** — evidence-backed reasoning and persisted investigation history.
+
+**Evaluation** — measurable performance rather than relying solely on a successful demo.
 
 ## License
 
