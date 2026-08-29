@@ -5,7 +5,7 @@ These exercise the real FastAPI app, real SQLAlchemy models, and the real
 `InvestigationService` background-task flow — the only thing stubbed out is
 the LLM-calling orchestrator itself (`fake_orchestrator` in conftest.py),
 because these tests must run in CI without network access or a real
-Anthropic API key.
+Groq API key.
 """
 from __future__ import annotations
 

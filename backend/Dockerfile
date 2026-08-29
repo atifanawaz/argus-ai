@@ -26,4 +26,4 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
 # Runs Alembic migrations then starts the API. In dev, main.py's own
 # create_all fallback also covers the case where migrations haven't been
 # run yet; in production, this migration step is the source of truth.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"]

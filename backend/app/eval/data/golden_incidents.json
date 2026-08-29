@@ -1,0 +1,59 @@
+[
+  {
+    "id": "db_connection_pool_exhaustion",
+    "scenario_name": "db_connection_pool_exhaustion",
+    "title": "Checkout API latency spike",
+    "description": "checkout-api p95 latency spiked to 4200ms starting at 14:02 UTC, with a rising error rate.",
+    "expected_root_cause": "Database connection pool exhaustion on checkout-api causing request timeouts.",
+    "expected_keywords": ["database", "connection pool", "checkout-api", "timeout"],
+    "fixture_logs": [
+      {"service": "checkout-api", "level": "ERROR", "message": "Database connection timeout after 5000ms."},
+      {"service": "checkout-api", "level": "ERROR", "message": "Connection pool exhausted: 0 of 20 connections available."}
+    ],
+    "fixture_metrics": [
+      {"service": "checkout-api", "metric_name": "latency_ms", "value": 4200.0},
+      {"service": "checkout-api", "metric_name": "error_rate", "value": 42.0}
+    ],
+    "fixture_traces": [
+      {"service": "checkout-api", "operation": "db.query", "duration_ms": 4800.0, "status": "error"}
+    ]
+  },
+  {
+    "id": "cache_hit_rate_collapse",
+    "scenario_name": "cache_hit_rate_collapse",
+    "title": "Cache hit rate collapse",
+    "description": "redis-cache hit rate dropped from 95% to 18% starting at 16:40 UTC, with rising cache latency.",
+    "expected_root_cause": "redis-cache memory limit reached, triggering an eviction storm and hit-rate collapse.",
+    "expected_keywords": ["cache", "eviction", "memory", "redis"],
+    "fixture_logs": [
+      {"service": "redis-cache", "level": "WARNING", "message": "Cache miss rate elevated — falling back to primary datastore."},
+      {"service": "redis-cache", "level": "ERROR", "message": "Eviction storm detected: memory limit reached, evicting active keys."}
+    ],
+    "fixture_metrics": [
+      {"service": "redis-cache", "metric_name": "cache_hit_rate_percent", "value": 18.0},
+      {"service": "redis-cache", "metric_name": "latency_ms", "value": 260.0}
+    ],
+    "fixture_traces": [
+      {"service": "redis-cache", "operation": "cache.get", "duration_ms": 270.0, "status": "error"}
+    ]
+  },
+  {
+    "id": "auth_service_error_spike",
+    "scenario_name": "auth_service_error_spike",
+    "title": "Auth service login failures",
+    "description": "auth-service login error_rate jumped to 48% starting at 09:15 UTC, shortly after a scheduled key rotation.",
+    "expected_root_cause": "Missing JWT signing key on auth-service after a key rotation, causing widespread login failures.",
+    "expected_keywords": ["jwt", "signing key", "auth-service", "key rotation"],
+    "fixture_logs": [
+      {"service": "auth-service", "level": "ERROR", "message": "Unhandled exception in login handler: JWT signing key not found."},
+      {"service": "auth-service", "level": "CRITICAL", "message": "Key rotation left auth-service without a valid signing key."}
+    ],
+    "fixture_metrics": [
+      {"service": "auth-service", "metric_name": "error_rate", "value": 48.0},
+      {"service": "auth-service", "metric_name": "latency_ms", "value": 110.0}
+    ],
+    "fixture_traces": [
+      {"service": "auth-service", "operation": "auth.login", "duration_ms": 90.0, "status": "error"}
+    ]
+  }
+]

@@ -1,0 +1,29 @@
+# Production overrides. Apply with:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Differences from the base (dev) compose file:
+#   - Postgres and Redis ports are no longer published to the host — only
+#     reachable by other containers on the compose network.
+#   - Every service gets `restart: unless-stopped`.
+#   - ENVIRONMENT=production, which disables the dev-mode `create_all` schema
+#     fallback in backend/app/main.py (Alembic migrations are the only
+#     schema source of truth in production) and tightens logging.
+version: "3.9"
+
+services:
+  postgres:
+    restart: unless-stopped
+    ports: []
+
+  redis:
+    restart: unless-stopped
+    ports: []
+
+  backend:
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4"]
+
+  sandbox-app:
+    restart: unless-stopped

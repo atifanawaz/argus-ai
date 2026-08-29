@@ -1,0 +1,84 @@
+
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: argus
+      POSTGRES_PASSWORD: argus
+      POSTGRES_DB: argus
+    ports:
+      - "5433:5432"
+    volumes:
+      - argus_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U argus -d argus"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      ENVIRONMENT: development
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY in your .env file - get a free key at https://console.groq.com/keys}
+      DATABASE_URL: postgresql+psycopg://argus:argus@postgres:5432/argus
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: '["http://localhost:5173","http://localhost:3000"]'
+      ORCHESTRATOR_MODEL: ${ARGUS_MODEL:-llama-3.1-8b-instant}
+      SKEPTIC_MODEL: ${ARGUS_MODEL:-llama-3.1-8b-instant}
+      TRIAGE_MODEL: ${ARGUS_MODEL:-llama-3.1-8b-instant}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  sandbox-app:
+    build:
+      context: ./sandbox-app
+      dockerfile: Dockerfile
+    environment:
+      ARGUS_BACKEND_URL: http://backend:8000
+      TICK_INTERVAL_SECONDS: "2.0"
+    ports:
+      - "8090:8090"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_ARGUS_API_BASE_URL: http://localhost:8000
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  argus_postgres_data:

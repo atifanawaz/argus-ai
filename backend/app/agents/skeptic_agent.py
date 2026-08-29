@@ -18,4 +18,4 @@ class SkepticAgent(BaseAgent):
     allowed_tools = ["query_logs", "query_metrics", "query_traces"]
     model = _settings.skeptic_model
     system_prompt = SKEPTIC_SYSTEM_PROMPT
-    max_internal_iterations = 5
+    max_internal_iterations = 8

@@ -47,7 +47,7 @@ def test_session_factory(test_engine):
 @pytest.fixture()
 def fake_orchestrator() -> InvestigationOrchestrator:
     """A stubbed orchestrator that returns a deterministic, realistic result without calling
-    the real Anthropic API — API integration tests must not depend on network access or
+    the real Groq API — API integration tests must not depend on network access or
     burn real LLM spend."""
     orchestrator = AsyncMock(spec=InvestigationOrchestrator)
 
